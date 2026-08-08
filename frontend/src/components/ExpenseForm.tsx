@@ -8,6 +8,27 @@ import { EXPENSE_CATEGORIES } from "../constants/categories";
 import { TextField, SelectBox, Button } from "../vibes";
 import { useExpenseForm } from "../hooks/useExpenseForm";
 
+  // 1. Identify the true local time zone dynamically (e.g., 'Asia/Bangkok')
+  const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  // 2. Format the date as strictly YYYY-MM-DD within that specific time zone
+  // Note: 'en-CA' (Canadian English) is a great developer trick because its default format is YYYY-MM-DD!
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: localTimeZone });
+
+  // Local error state in case they type a future date manually
+  const [localDateError, setLocalDateError] = useState("");
+
+  // Wrapper for submit to validate the date first
+  const handleFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (formData.date > today) {
+      setLocalDateError("Expense date cannot be in the future.");
+      return;
+    }
+    setLocalDateError("");
+    handleSubmit(e); // Calls your original submit function
+  };
+
 interface ExpenseFormProps {
   initialData?: Partial<ExpenseFormData>;
   onSubmit: (data: ExpenseFormData) => Promise<void>;
@@ -45,7 +66,7 @@ export function ExpenseForm({
   }));
 
   return (
-    <form onSubmit={handleSubmit} style={formStyle}>
+    <form onSubmit={handleFormSubmit} style={formStyle}>
       <TextField
         label="Amount"
         type="number"
@@ -82,9 +103,13 @@ export function ExpenseForm({
       <TextField
         label="Date"
         type="date"
-        value={formData.date}
-        onChange={(e) => handleChange("date", e.target.value)}
-        error={errors.date}
+        value={formData.date || today} // Defaults to today if empty!
+        max={today}                    // HTML5 validation: Grays out future dates in picker
+        onChange={(e) => {
+          setLocalDateError("");       // Clear error when user types
+          handleChange("date", e.target.value);
+        }}
+        error={errors.date || localDateError} // Show custom error if date is invalid
         fullWidth
         required
       />
